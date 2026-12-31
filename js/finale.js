@@ -122,6 +122,9 @@
 
       // 全屏灯箱缩放与手势状态
       this._lightboxOpen = false;
+      this._letterRenderToken = 0;
+      this._lightboxRenderToken = 0;
+      this._letterPhotoCache = new Map();
       this._scale = MIN_LIGHTBOX_SCALE;
       this._tx = 0;
       this._ty = 0;
@@ -511,13 +514,52 @@
 
       if (hasPhotos && photoImg) {
         const src = this.photos[pageIndex];
-        photoImg.setAttribute('src', src);
+        const frame = photoImg.parentElement || null;
+        const token = ++this._letterRenderToken;
+        const currentAttr = typeof photoImg.getAttribute === 'function'
+          ? String(photoImg.getAttribute('src') || '')
+          : '';
+        const cacheEntry = src ? this._letterPhotoCache.get(src) : null;
+        const alreadyReady = Boolean(
+          src && (
+            (cacheEntry && cacheEntry.loaded) ||
+            (currentAttr === src && photoImg.complete && photoImg.naturalWidth > 0)
+          )
+        );
+
         photoImg.setAttribute(
           'alt',
           this.photos.length > 1
             ? `手写信原件 第 ${pageIndex + 1} 页`
             : '手写信原件照片'
         );
+
+        if (alreadyReady) {
+          if (frame && frame.classList) frame.classList.remove('is-loading');
+          if (currentAttr !== src) {
+            photoImg.setAttribute('src', src);
+            if ('src' in photoImg) photoImg.src = src;
+          }
+        } else {
+          if (frame && frame.classList) frame.classList.add('is-loading');
+          const finishLoad = (ok) => {
+            if (token !== this._letterRenderToken) return;
+            if (ok && src) {
+              const entry = this._letterPhotoCache.get(src) || { loaded: true, img: null };
+              entry.loaded = true;
+              this._letterPhotoCache.set(src, entry);
+            }
+            if (frame && frame.classList) frame.classList.remove('is-loading');
+          };
+          photoImg.onload = () => finishLoad(true);
+          photoImg.onerror = () => finishLoad(false);
+          photoImg.setAttribute('src', src);
+          if ('src' in photoImg) photoImg.src = src;
+          if (photoImg.complete && photoImg.naturalWidth > 0) {
+            finishLoad(true);
+          }
+        }
+        this._preloadLetterPhotos();
       }
 
       const multiPage = this.photos.length > 1;
@@ -538,19 +580,76 @@
       }
     }
 
+    _preloadLetterPhotos() {
+      if (typeof Image === 'undefined') return;
+      this.photos.forEach((url) => {
+        if (!url || this._letterPhotoCache.has(url)) return;
+        const entry = { loaded: false, img: new Image() };
+        this._letterPhotoCache.set(url, entry);
+        entry.img.onload = () => {
+          entry.loaded = true;
+        };
+        entry.img.onerror = () => {
+          entry.loaded = false;
+        };
+        entry.img.src = url;
+      });
+    }
+
     _syncLightboxPhoto() {
       const lightboxImg = this._el['lightbox-img'];
+      const stage = this._el['lightbox-stage'];
       if (!lightboxImg || this.photos.length === 0) return;
 
       const idx = this.state.getPageIndex();
-      lightboxImg.setAttribute('src', this.photos[idx]);
+      const src = this.photos[idx];
+      const token = ++this._lightboxRenderToken;
+      const cacheEntry = src ? this._letterPhotoCache.get(src) : null;
+      const currentAttr = typeof lightboxImg.getAttribute === 'function'
+        ? String(lightboxImg.getAttribute('src') || '')
+        : '';
+      const alreadyReady = Boolean(
+        src && (
+          (cacheEntry && cacheEntry.loaded) ||
+          (currentAttr === src && lightboxImg.complete && lightboxImg.naturalWidth > 0)
+        )
+      );
+
       lightboxImg.setAttribute(
         'alt',
         this.photos.length > 1
           ? `手写信放大预览 第 ${idx + 1} 页`
           : '手写信放大预览'
       );
-      this._setLightboxTransform(1, 0, 0, false);
+
+      if (alreadyReady) {
+        if (stage && stage.classList) stage.classList.remove('is-loading');
+        if (currentAttr !== src) {
+          lightboxImg.setAttribute('src', src);
+          if ('src' in lightboxImg) lightboxImg.src = src;
+        }
+        this._setLightboxTransform(1, 0, 0, false);
+      } else {
+        if (stage && stage.classList) stage.classList.add('is-loading');
+        const finishLightbox = (ok) => {
+          if (token !== this._lightboxRenderToken) return;
+          if (ok && src) {
+            const entry = this._letterPhotoCache.get(src) || { loaded: true, img: null };
+            entry.loaded = true;
+            this._letterPhotoCache.set(src, entry);
+          }
+          if (stage && stage.classList) stage.classList.remove('is-loading');
+          this._setLightboxTransform(1, 0, 0, false);
+        };
+        lightboxImg.onload = () => finishLightbox(true);
+        lightboxImg.onerror = () => finishLightbox(false);
+        lightboxImg.setAttribute('src', src);
+        if ('src' in lightboxImg) lightboxImg.src = src;
+        this._setLightboxTransform(1, 0, 0, false);
+        if (lightboxImg.complete && lightboxImg.naturalWidth > 0) {
+          finishLightbox(true);
+        }
+      }
     }
 
     _clampPan(tx, ty, scale) {
@@ -997,6 +1096,7 @@
         this.init();
       }
       this._closeLightbox();
+      this._preloadLetterPhotos();
       if (this.particles && typeof this.particles.stopFinaleFireworks === 'function') {
         this.particles.stopFinaleFireworks();
       }

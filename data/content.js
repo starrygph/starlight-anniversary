@@ -57,7 +57,7 @@
     // 三、背景音乐配置（放在 ./assets/audio/ 目录，支持 mp3 / mp4 / m4a）
     // ------------------------------------------------------------------------
     bgm: {
-      src: './assets/audio/bgm.mp4',
+      src: './assets/audio/bgm.m4a',
       title: '今夜，我特别想你',
       targetVolume: 0.72,
       fadeDurationMs: 1200,

@@ -1,5 +1,5 @@
 /**
- * BgmController — 背景音乐控制与平滑淡入（兼容 iOS Safari / 微信浏览器自动播放限制）
+ * BgmController — 背景音乐控制与平滑淡入（兼容 iOS Safari / 微信 / 安卓手机浏览器自动播放限制）
  * 支持浏览器 <script> 全局挂载与 Node.js (module.exports) 双兼容。
  */
 (function (root) {
@@ -11,7 +11,6 @@
     const msg = String(err.message || '');
     return (
       name === 'NotAllowedError' ||
-      name === 'AbortError' ||
       /NotAllowedError|user didn't interact|gesture|autoplay/i.test(msg)
     );
   }
@@ -38,11 +37,13 @@
 
       this._playing = false;
       this._failed = false;
+      this._wantPlay = false;
       this._userPaused = false;
       this._internalAction = false;
       this._fadeTimer = null;
       this._fadeResolve = null;
       this._weChatBound = false;
+      this._gestureRecoveryBound = false;
 
       this._bindAudioEvents();
       this._syncUi();
@@ -70,9 +71,18 @@
         this._syncUi();
       };
 
+      const handleError = () => {
+        this._clearFade();
+        this._playing = false;
+        this._failed = true;
+        this._syncUi();
+      };
+
       this.audioEl.addEventListener('pause', handlePauseOrEnded);
       this.audioEl.addEventListener('ended', handlePauseOrEnded);
       this.audioEl.addEventListener('play', handlePlay);
+      this.audioEl.addEventListener('playing', handlePlay);
+      this.audioEl.addEventListener('error', handleError);
     }
 
     getState() {
@@ -109,24 +119,23 @@
       }
     }
 
-    _fadeIn() {
+    _fadeIn(startVolume) {
       this._clearFade();
       if (!this.audioEl) return Promise.resolve();
 
       const target = this.targetVolume;
       const duration = this.fadeDurationMs;
 
-      if (duration <= 0) {
+      if (duration <= 0 || startVolume >= target) {
         this.audioEl.volume = target;
         return Promise.resolve();
       }
 
-      const steps = Math.max(2, Math.min(24, Math.round(duration / 25)));
+      const steps = Math.max(2, Math.min(20, Math.round(duration / 30)));
       const intervalMs = Math.max(10, Math.floor(duration / steps));
       let currentStep = 0;
 
-      // 从极小音量起步，避免某些浏览器 volume=0 时不触发静音外播放
-      this.audioEl.volume = Math.min(target, target / steps);
+      this.audioEl.volume = startVolume;
 
       return new Promise((resolve) => {
         this._fadeResolve = resolve;
@@ -137,7 +146,8 @@
           }
           currentStep += 1;
           const ratio = Math.min(1, currentStep / steps);
-          this.audioEl.volume = Number((target * ratio).toFixed(4));
+          const nextVol = startVolume + (target - startVolume) * ratio;
+          this.audioEl.volume = Number(Math.min(target, nextVol).toFixed(4));
           if (currentStep >= steps) {
             this.audioEl.volume = target;
             this._clearFade();
@@ -155,10 +165,23 @@
       }
 
       this._clearFade();
+      this._wantPlay = true;
       this._userPaused = false;
 
+      // 始终确保取消静音且以清晰可听的初始音量起步，避免部分手机 WebView 在 volume=0 后锁死无声
+      const startVol = this.fadeDurationMs <= 0
+        ? this.targetVolume
+        : Math.min(this.targetVolume, Math.max(0.35, Number((this.targetVolume * 0.5).toFixed(2))));
+
       try {
-        this.audioEl.volume = 0;
+        this.audioEl.muted = false;
+        this.audioEl.volume = startVol;
+
+        // 若之前加载异常（networkState === 3 / error），重试前重新 load()
+        if (this.audioEl.error && typeof this.audioEl.load === 'function') {
+          this.audioEl.load();
+        }
+
         let playResult;
         this._internalAction = true;
         try {
@@ -172,7 +195,7 @@
         this._playing = true;
         this._failed = false;
         this._syncUi();
-        await this._fadeIn();
+        await this._fadeIn(startVol);
       } catch (err) {
         this._playing = false;
         this._failed = !isAutoplayBlockedError(err);
@@ -188,6 +211,7 @@
       }
 
       if (this._playing) {
+        this._wantPlay = false;
         this._userPaused = true;
         this._clearFade();
         this._internalAction = true;
@@ -204,6 +228,31 @@
       }
 
       return this.unlockAndPlay();
+    }
+
+    /**
+     * 若输入密码时的自动播放被部分手机浏览器拦截，在用户下一次真实点击/触碰屏幕时自动补播。
+     */
+    installGestureRecovery(doc) {
+      if (this._gestureRecoveryBound) return;
+      const targetDoc = doc || (typeof document !== 'undefined' ? document : null);
+      if (!targetDoc || typeof targetDoc.addEventListener !== 'function') return;
+
+      this._gestureRecoveryBound = true;
+      const onGesture = (event) => {
+        if (!this._wantPlay || this._playing || this._userPaused) {
+          return;
+        }
+        if (this.toggleBtn && event && event.target) {
+          if (event.target === this.toggleBtn || (typeof this.toggleBtn.contains === 'function' && this.toggleBtn.contains(event.target))) {
+            return;
+          }
+        }
+        this.unlockAndPlay();
+      };
+
+      targetDoc.addEventListener('click', onGesture, true);
+      targetDoc.addEventListener('touchend', onGesture, { capture: true, passive: true });
     }
 
     bindWeChatAutoplay(doc, win) {

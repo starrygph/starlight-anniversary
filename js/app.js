@@ -155,6 +155,9 @@
 
     if (bgm) {
       bgm.bindWeChatAutoplay(doc, win);
+      if (typeof bgm.installGestureRecovery === 'function') {
+        bgm.installGestureRecovery(doc);
+      }
       if (bgmToggleBtn) {
         bgmToggleBtn.addEventListener('click', () => {
           bgm.toggle();

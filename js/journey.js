@@ -150,6 +150,9 @@
       this._touchStartY = null;
       this._shakeTimer = null;
       this._unlockTimer = null;
+      this._renderToken = 0;
+      this._photoCache = new Map();
+      this._bgPreloadStarted = false;
       this._el = {};
     }
 
@@ -390,6 +393,7 @@
         this._unlockTimer = null;
         this._switchAct('journey');
         this._renderMemoryStop({ animate: true, scrollTrail: true });
+        this._startBackgroundPreload();
         this._unlocking = false;
       }, 260);
     }
@@ -576,18 +580,68 @@
       }
     }
 
+    _preloadPhoto(url) {
+      if (!url || typeof Image === 'undefined') return null;
+      const existing = this._photoCache.get(url);
+      if (existing) return existing;
+
+      const entry = { loaded: false, img: new Image() };
+      this._photoCache.set(url, entry);
+      entry.img.onload = () => {
+        entry.loaded = true;
+      };
+      entry.img.onerror = () => {
+        entry.loaded = false;
+      };
+      entry.img.src = url;
+      return entry;
+    }
+
     _preloadNextPhoto(currentIndex) {
-      if (typeof Image === 'undefined') return;
-      const nextMemory = this.memories[currentIndex + 1];
-      if (!nextMemory || !nextMemory.photo) return;
-      const img = new Image();
-      img.src = nextMemory.photo;
+      for (let offset = 1; offset <= 2; offset += 1) {
+        const nextMemory = this.memories[currentIndex + offset];
+        if (nextMemory && nextMemory.photo) {
+          this._preloadPhoto(nextMemory.photo);
+        }
+      }
+    }
+
+    _startBackgroundPreload() {
+      if (this._bgPreloadStarted || typeof Image === 'undefined') return;
+      this._bgPreloadStarted = true;
+      let cursor = 1;
+      const loadNext = () => {
+        if (cursor >= this.memories.length) return;
+        const mem = this.memories[cursor];
+        cursor += 1;
+        if (!mem || !mem.photo) {
+          loadNext();
+          return;
+        }
+        const entry = this._preloadPhoto(mem.photo);
+        if (!entry || entry.loaded) {
+          setTimeout(loadNext, 60);
+          return;
+        }
+        const prevOnload = entry.img.onload;
+        const prevOnerror = entry.img.onerror;
+        entry.img.onload = () => {
+          if (prevOnload) prevOnload();
+          setTimeout(loadNext, 120);
+        };
+        entry.img.onerror = () => {
+          if (prevOnerror) prevOnerror();
+          setTimeout(loadNext, 120);
+        };
+      };
+      setTimeout(loadNext, 350);
     }
 
     _renderMemoryStop({ animate = true, scrollTrail = true } = {}) {
       const idx = this.state.getCurrentIndex();
       const total = this.state.getTotal();
       const memory = this.memories[idx] || {};
+      const token = ++this._renderToken;
 
       if (this._el['journey-counter']) {
         this._el['journey-counter'].textContent = `第 ${idx + 1} / ${total} 站`;
@@ -598,11 +652,50 @@
         this._el['journey-progress-fill'].style.width = `${pct.toFixed(2)}%`;
       }
 
-      if (this._el['memory-photo']) {
-        if (memory.photo) {
-          this._el['memory-photo'].setAttribute('src', memory.photo);
+      const photoEl = this._el['memory-photo'];
+      if (photoEl) {
+        const wrap = photoEl.parentElement || null;
+        const targetUrl = memory.photo || '';
+        const currentAttr = typeof photoEl.getAttribute === 'function'
+          ? String(photoEl.getAttribute('src') || '')
+          : '';
+        const cacheEntry = targetUrl ? this._photoCache.get(targetUrl) : null;
+        const alreadyReady = Boolean(
+          targetUrl && (
+            (cacheEntry && cacheEntry.loaded) ||
+            (currentAttr === targetUrl && photoEl.complete && photoEl.naturalWidth > 0)
+          )
+        );
+
+        photoEl.setAttribute('alt', memory.title || `第 ${idx + 1} 站回忆照片`);
+
+        if (targetUrl) {
+          if (alreadyReady) {
+            if (wrap && wrap.classList) wrap.classList.remove('is-loading');
+            if (currentAttr !== targetUrl) {
+              photoEl.setAttribute('src', targetUrl);
+              if ('src' in photoEl) photoEl.src = targetUrl;
+            }
+          } else {
+            if (wrap && wrap.classList) wrap.classList.add('is-loading');
+            const finishLoad = (succeeded) => {
+              if (token !== this._renderToken) return;
+              if (succeeded && targetUrl) {
+                const existing = this._photoCache.get(targetUrl) || { loaded: true, img: null };
+                existing.loaded = true;
+                this._photoCache.set(targetUrl, existing);
+              }
+              if (wrap && wrap.classList) wrap.classList.remove('is-loading');
+            };
+            photoEl.onload = () => finishLoad(true);
+            photoEl.onerror = () => finishLoad(false);
+            photoEl.setAttribute('src', targetUrl);
+            if ('src' in photoEl) photoEl.src = targetUrl;
+            if (photoEl.complete && photoEl.naturalWidth > 0) {
+              finishLoad(true);
+            }
+          }
         }
-        this._el['memory-photo'].setAttribute('alt', memory.title || `第 ${idx + 1} 站回忆照片`);
       }
 
       if (this._el['memory-date']) {
