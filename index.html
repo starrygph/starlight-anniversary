@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070b1a" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>星光寄信 · 给小钰钰的两周年</title>
+    <link rel="stylesheet" href="./css/theme.css" />
+    <link rel="stylesheet" href="./css/acts.css" />
+  </head>
+  <body>
+    <div class="stage-atmosphere" aria-hidden="true"></div>
+    <canvas id="starlight-canvas" aria-hidden="true"></canvas>
+
+    <!-- Subtle winter skyline silhouette along the bottom horizon -->
+    <div class="skyline-backdrop" aria-hidden="true">
+      <svg viewBox="0 0 720 120" preserveAspectRatio="xMidYMax slice" fill="#090c1f">
+        <path
+          d="M0 120 L0 86 L24 86 L24 72 L46 72 L46 88 L72 88 L72 64
+             Q78 44 84 64 L84 88 L118 88 L118 76 L142 76 L142 54 L148 36 L154 54 L154 76
+             L188 76 L188 90 L226 90 L226 68 Q238 40 250 68 L250 86 L278 86 L278 72
+             L310 72 L310 92 Q360 72 410 92 L410 74 L442 74 L442 56
+             Q452 28 462 56 L462 78 L492 78 L492 48 L500 22 L508 48 L508 78
+             L540 78 L540 62 Q552 38 564 62 L564 84 L604 84 L604 70 L640 70 L640 88
+             L676 88 L676 74 L720 74 L720 120 Z"
+        />
+      </svg>
+    </div>
+
+    <audio id="bgm-audio" preload="metadata" loop playsinline webkit-playsinline></audio>
+
+    <main class="phone-stage">
+      <!-- Floating top-right vinyl BGM button -->
+      <header class="top-chrome">
+        <button
+          id="bgm-toggle"
+          class="bgm-toggle"
+          type="button"
+          aria-pressed="false"
+          aria-label="播放或暂停背景音乐"
+        >
+          <span class="bgm-disc" aria-hidden="true"></span>
+          <span class="bgm-meta">
+            <span class="bgm-wave" aria-hidden="true">
+              <i></i><i></i><i></i>
+            </span>
+            <span id="bgm-title" class="bgm-title">今夜，我特别想你</span>
+          </span>
+        </button>
+      </header>
+
+      <!-- ======================== 第一幕：封面与纪念日密码锁 ======================== -->
+      <section id="act-cover" class="act act-cover is-active" aria-label="星光旅程封面">
+        <p id="demo-notice" class="cover-demo-notice" hidden></p>
+
+        <div class="cover-hero">
+          <div id="cover-route" class="cover-route">西安 · 莫斯科 · 约 5,800 公里</div>
+          <p id="cover-eyebrow" class="cover-eyebrow">两周年纪念 · 跨山越海的星光旅程</p>
+          <h1 id="cover-title" class="cover-title">这两年，从西安到莫斯科</h1>
+          <p id="cover-subtitle" class="cover-subtitle">
+            把 5,800 公里的时差和想念，写成一封拆给小钰钰的星光回信
+          </p>
+          <div class="cover-days-badge" aria-live="polite">
+            <span class="cover-days-label">星光相伴</span>
+            <strong id="cover-days" class="cover-days-value">第 1 天</strong>
+          </div>
+        </div>
+
+        <form id="passcode-form" class="passcode-card glass-card" novalidate>
+          <p class="passcode-prompt">输入我们的 4 位纪念日密码</p>
+
+          <label class="passcode-field" for="passcode-input">
+            <span id="passcode-dots" class="passcode-dots" aria-hidden="true">
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+            </span>
+            <input
+              id="passcode-input"
+              class="passcode-input"
+              type="tel"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="one-time-code"
+              aria-label="输入 4 位纪念日密码"
+            />
+          </label>
+
+          <p id="passcode-error" class="passcode-error" role="alert" aria-live="assertive"></p>
+
+          <button id="unlock-btn" class="btn btn-primary" type="submit">
+            解锁星光旅程
+          </button>
+
+          <p id="passcode-hint" class="passcode-hint"></p>
+        </form>
+      </section>
+
+      <!-- ======================== 第二幕：星光旅途拍立得 ======================== -->
+      <section id="act-journey" class="act act-journey" aria-label="十二个月回忆旅途" hidden>
+        <div class="journey-header">
+          <div class="journey-header-row">
+            <span class="journey-label">星光足迹</span>
+            <span id="journey-counter" class="journey-counter">第 1 / 12 站</span>
+          </div>
+          <div class="journey-progress-track" aria-hidden="true">
+            <div id="journey-progress-fill" class="journey-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="journey-trail-wrap">
+          <nav id="journey-trail" class="journey-trail" aria-label="回忆站点进度"></nav>
+        </div>
+
+        <div class="memory-stage">
+          <article id="memory-card" class="memory-card" data-tilt="odd">
+            <div class="polaroid-frame">
+              <div class="polaroid-photo-wrap">
+                <img
+                  id="memory-photo"
+                  class="memory-photo"
+                  src="./assets/photos/01.jpg"
+                  alt=""
+                  decoding="async"
+                />
+              </div>
+              <div class="polaroid-chin">
+                <span id="memory-date" class="memory-date">2026.01</span>
+                <span class="polaroid-stamp" aria-hidden="true">✦ 西安 → 莫斯科</span>
+              </div>
+            </div>
+
+            <div class="memory-caption-panel">
+              <div id="memory-location" class="memory-location">莫斯科 · 冬夜林荫道</div>
+              <h2 id="memory-title" class="memory-title">一月 · 初雪之约</h2>
+              <p id="memory-caption" class="memory-caption"></p>
+            </div>
+          </article>
+        </div>
+
+        <div class="journey-controls">
+          <div class="journey-nav-row">
+            <button id="memory-prev-btn" class="btn btn-ghost journey-prev-btn" type="button">
+              上一站
+            </button>
+            <button id="memory-next-btn" class="btn btn-primary journey-next-btn" type="button">
+              向前走一步
+            </button>
+          </div>
+          <p id="journey-swipe-hint" class="journey-swipe-hint">
+            轻点按钮或左右滑动拍立得切换 · 可回看已点亮站点
+          </p>
+        </div>
+      </section>
+
+      <!-- ======================== 第三幕：火漆信封与手写信 ======================== -->
+      <section id="act-letter" class="act act-letter" aria-label="火漆手写信" hidden>
+        <div id="envelope-stage" class="envelope-stage">
+          <div class="envelope-header">
+            <h2 id="envelope-title" class="envelope-title">写给亲爱的小钰宝</h2>
+            <p id="envelope-subtitle" class="envelope-subtitle">跨越五小时时差的一封手写信 · 共 3 页</p>
+          </div>
+
+          <div id="wax-envelope" class="wax-envelope">
+            <div class="envelope-back" aria-hidden="true"></div>
+            <div class="envelope-letter-peek" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <div class="envelope-front-flaps" aria-hidden="true"></div>
+            <div class="envelope-flap-top" aria-hidden="true"></div>
+            <button
+              id="wax-seal-btn"
+              class="wax-seal-btn"
+              type="button"
+              aria-label="拆开火漆信封"
+            >
+              拆
+            </button>
+          </div>
+
+          <p class="envelope-tap-hint">轻点红金火漆印章，启封这封信</p>
+        </div>
+
+        <div id="letter-panel" class="letter-panel" hidden>
+          <div class="letter-mode-bar" role="tablist" aria-label="信件查看模式">
+            <button
+              id="letter-mode-photo"
+              class="letter-mode-btn is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+            >
+              手写原件
+            </button>
+            <button
+              id="letter-mode-text"
+              class="letter-mode-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+            >
+              文字信纸
+            </button>
+          </div>
+
+          <div id="letter-photo-view" class="letter-photo-view glass-card">
+            <div class="letter-photo-frame">
+              <img
+                id="letter-photo-img"
+                class="letter-photo-img"
+                src="./assets/letter/page-01.jpg"
+                alt="手写信原件照片"
+              />
+            </div>
+            <div class="letter-photo-toolbar">
+              <button id="letter-photo-prev" class="letter-mini-btn" type="button">上一页</button>
+              <span id="letter-page-indicator" class="letter-page-indicator">1 / 1</span>
+              <button id="letter-photo-next" class="letter-mini-btn" type="button">下一页</button>
+              <button id="letter-zoom-btn" class="letter-mini-btn" type="button">放大看信</button>
+            </div>
+          </div>
+
+          <article id="letter-text-view" class="letter-text-view" hidden>
+            <h3 id="letter-text-title" class="letter-text-title">写在一周年零点之前</h3>
+            <p id="letter-text-salutation" class="letter-text-salutation">亲爱的你：</p>
+            <div id="letter-text-body" class="letter-text-body"></div>
+            <footer class="letter-text-footer">
+              <p id="letter-text-signature" class="letter-text-signature"></p>
+              <p id="letter-text-date" class="letter-text-date"></p>
+            </footer>
+          </article>
+
+          <button id="to-gift-btn" class="btn btn-primary is-finale to-gift-btn" type="button">
+            收好这封信 · 打开准备的礼物
+          </button>
+        </div>
+      </section>
+
+      <!-- ======================== 第四幕：礼盒揭晓与星光烟花 ======================== -->
+      <section id="act-gift" class="act act-gift" aria-label="最终礼物揭晓" hidden>
+        <div id="gift-box-stage" class="gift-box-stage">
+          <button
+            id="gift-box-btn"
+            class="gift-box-btn"
+            type="button"
+            aria-label="拆开一周年礼物盒"
+          >
+            <span class="gift-glow-core" aria-hidden="true"></span>
+            <span class="gift-lid" aria-hidden="true">
+              <span class="gift-bow">
+                <span class="gift-bow-left"></span>
+                <span class="gift-bow-right"></span>
+                <span class="gift-bow-knot"></span>
+              </span>
+            </span>
+            <span class="gift-body" aria-hidden="true">
+              <span class="gift-ribbon-v"></span>
+              <span class="gift-ribbon-h"></span>
+            </span>
+          </button>
+
+          <p id="gift-box-hint" class="gift-box-hint">轻点丝带，拆开这一年的最后一份心意</p>
+        </div>
+
+        <article id="gift-reveal-card" class="gift-reveal-card glass-card" hidden>
+          <span id="gift-badge" class="gift-badge">一周年专属纪念礼物</span>
+          <h2 id="gift-title" class="gift-title"></h2>
+          <p id="gift-subtitle" class="gift-subtitle"></p>
+          <p id="gift-wish" class="gift-wish"></p>
+          <p id="gift-note" class="gift-note"></p>
+          <button id="replay-btn" class="btn btn-ghost replay-btn" type="button">
+            再重温一遍星光旅程
+          </button>
+        </article>
+      </section>
+    </main>
+
+    <!-- 手写信全屏放大灯箱 -->
+    <div
+      id="letter-lightbox"
+      class="letter-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="手写信原件放大查看"
+      hidden
+    >
+      <div class="lightbox-toolbar">
+        <p id="lightbox-hint" class="lightbox-hint">双指或点击按钮放大阅读字迹</p>
+        <div class="lightbox-actions">
+          <button id="lightbox-zoom-toggle" class="lightbox-btn" type="button">放大</button>
+          <button id="lightbox-close" class="lightbox-btn" type="button">关闭</button>
+        </div>
+      </div>
+      <div id="lightbox-stage" class="lightbox-stage">
+        <img id="lightbox-img" class="lightbox-img" src="" alt="手写信放大预览" />
+      </div>
+    </div>
+
+    <script src="./data/content.js"></script>
+    <script src="./js/particles.js"></script>
+    <script src="./js/audio.js"></script>
+    <script src="./js/journey.js"></script>
+    <script src="./js/finale.js"></script>
+    <script src="./js/app.js"></script>
+  </body>
+</html>
